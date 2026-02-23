@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Annie – ChatGPT5 Agent</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top, #2b5876, #4e4376);
+      color: #f7f9fc;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    #annie-app {
+      width: 100%;
+      max-width: 960px;
+      background: rgba(10, 14, 23, 0.96);
+      border-radius: 18px;
+      box-shadow:
+        0 18px 45px rgba(0, 0, 0, 0.55),
+        0 0 0 1px rgba(255, 255, 255, 0.03);
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr);
+      gap: 1px;
+      overflow: hidden;
+      backdrop-filter: blur(20px);
+    }
+    @media (max-width: 800px) {
+      #annie-app {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+    .pane {
+      padding: 18px 20px;
+      background: radial-gradient(circle at top, #15192b, #05070c);
+    }
+    .pane + .pane {
+      border-left: 1px solid rgba(255, 255, 255, 0.04);
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+    .agent-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .agent-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      background: conic-gradient(from 160deg, #ff9a9e, #fad0c4, #fbc2eb, #a6c1ee, #ff9a9e);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #05070c;
+      font-weight: 700;
+      font-size: 18px;
+      box-shadow: 0 0 0 2px rgba(4, 7, 18, 0.9);
+    }
+    .agent-meta h1 {
+      font-size: 18px;
+      letter-spacing: 0.03em;
+    }
+    .agent-meta p {
+      font-size: 12px;
+      color: #9ca3af;
+      margin-top: 2px;
+    }
+    .tag {
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      color: #e5e7eb;
+      background: linear-gradient(135deg, rgba(148, 163, 184, 0.25), rgba(30, 64, 175, 0.4));
+      white-space: nowrap;
+    }
+    .api-key-row {
+      margin-bottom: 10px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .api-key-row input {
+      flex: 1;
+      min-width: 140px;
+      padding: 8px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.6);
+      background: rgba(15, 23, 42, 0.9);
+      color: #e5e7eb;
+      font-size: 13px;
+    }
+    .api-key-row input::placeholder {
+      color: #6b7280;
+    }
+    .api-key-row button {
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: none;
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      color: #f9fafb;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 8px 18px rgba(79, 70, 229, 0.4);
+    }
+    .api-key-row button:disabled {
+      opacity: 0.65;
+      cursor: default;
+      box-shadow: none;
+    }
+    .api-hint {
+      font-size: 11px;
+      color: #9ca3af;
+      margin-bottom: 12px;
+    }
+    .mode-toggle {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      margin-bottom: 10px;
+    }
+    .mode-toggle button {
+      border: none;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12px;
+      background: transparent;
+      color: #9ca3af;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .mode-toggle button.active {
+      background: radial-gradient(circle at top, #4f46e5, #1d4ed8);
+      color: #f9fafb;
+      box-shadow: 0 6px 14px rgba(59, 130, 246, 0.6);
+    }
+    #log {
+      background: radial-gradient(circle at top, #020617, #020617);
+      border-radius: 12px;
+      border: 1px solid rgba(31, 41, 55, 0.9);
+      padding: 10px 10px 6px;
+      font-size: 13px;
+      height: 360px;
+      overflow-y: auto;
+      margin-bottom: 10px;
+      scroll-behavior: smooth;
+    }
+    .msg {
+      margin-bottom: 8px;
+      line-height: 1.4;
+    }
+    .msg span.role {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #6b7280;
+      display: inline-block;
+      margin-bottom: 1px;
+    }
+    .msg.user span.role {
+      color: #f97316;
+    }
+    .msg.annie span.role {
+      color: #38bdf8;
+    }
+    .msg-bubble {
+      background: rgba(15, 23, 42, 0.96);
+      border-radius: 10px;
+      padding: 6px 8px 7px;
+      border: 1px solid rgba(31, 41, 55, 0.9);
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+    .msg.user .msg-bubble {
+      background: rgba(30, 64, 175, 0.65);
+      border-color: rgba(59, 130, 246, 0.6);
+    }
+    .msg.system .msg-bubble {
+      font-size: 12px;
+      color: #9ca3af;
+      background: transparent;
+      border-style: dashed;
+    }
+    textarea {
+      width: 100%;
+      min-height: 72px;
+      resize: vertical;
+      max-height: 160px;
+      border-radius: 12px;
+      border: 1px solid rgba(75, 85, 99, 0.9);
+      background: rgba(15, 23, 42, 0.96);
+      color: #e5e7eb;
+      padding: 8px 10px 30px;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    textarea::placeholder {
+      color: #6b7280;
+    }
+    .input-row {
+      position: relative;
+      margin-top: 6px;
+    }
+    .input-actions {
+      position: absolute;
+      right: 6px;
+      bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .small-label {
+      font-size: 11px;
+      color: #9ca3af;
+      margin-bottom: 4px;
+    }
+    .primary-btn {
+      border: none;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: #022c22;
+      box-shadow: 0 8px 18px rgba(34, 197, 94, 0.4);
+      white-space: nowrap;
+    }
+    .primary-btn:disabled {
+      opacity: 0.65;
+      cursor: default;
+      box-shadow: none;
+    }
+    .secondary-btn {
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 11px;
+      border: 1px solid rgba(148, 163, 184, 0.65);
+      background: rgba(15, 23, 42, 0.96);
+      color: #e5e7eb;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .secondary-btn:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #22c55e;
+      box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.35);
+      margin-right: 6px;
+    }
+    .status-text {
+      font-size: 11px;
+      color: #9ca3af;
+    }
+    .status-text strong {
+      color: #e5e7eb;
+      font-weight: 600;
+    }
+    .right-pane-section {
+      margin-bottom: 16px;
+    }
+    .right-pane-section h2 {
+      font-size: 13px;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: #9ca3af;
+    }
+    .right-pane-section p {
+      font-size: 12px;
+      color: #9ca3af;
+      line-height: 1.4;
+      margin-bottom: 8px;
+    }
+    ul.hints {
+      list-style: none;
+      font-size: 12px;
+      color: #d1d5db;
+    }
+    ul.hints li {
+      padding: 6px 8px;
+      border-radius: 8px;
+      margin-bottom: 4px;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(31, 41, 55, 0.9);
+      cursor: pointer;
+    }
+    ul.hints li span.label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #9ca3af;
+      display: block;
+      margin-bottom: 2px;
+    }
+    .image-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      gap: 6px;
+    }
+    .image-card {
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(55, 65, 81, 0.9);
+      background: #020617;
+      height: 120px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      color: #6b7280;
+      text-align: center;
+      padding: 6px;
+    }
+    .image-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .image-card span.badge {
+      position: absolute;
+      left: 6px;
+      top: 6px;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.7);
+      color: #e5e7eb;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      color: #e5e7eb;
+      background: rgba(15, 23, 42, 0.9);
+      margin-right: 6px;
+      margin-bottom: 4px;
+    }
+    .pill span.dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: #22c55e;
+    }
+    .pill.code span.dot {
+      background: #38bdf8;
+    }
+    .pill.image span.dot {
+      background: #f97316;
+    }
+    .error-text {
+      color: #f97373;
+      font-size: 11px;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div id="annie-app">
+    <div class="pane">
+      <header>
+        <div class="agent-badge">
+          <div class="agent-avatar">A</div>
+          <div class="agent-meta">
+            <h1>Annie</h1>
+            <p>ChatGPT5 assistant for code & pics</p>
+          </div>
+        </div>
+        <span class="tag">Simple UI · ChatGPT5</span>
+      </header>
+
+      <div class="api-key-row">
+        <input id="api-key" type="password" placeholder="Paste your OpenAI API key (kept in this browser only)">
+        <button id="save-key-btn" type="button">Save key</button>
+      </div>
+      <div class="api-hint">
+        Annie runs on the OpenAI API. Your key is used directly from this page and can be removed anytime.
+      </div>
+
+      <div class="mode-toggle" role="tablist">
+        <button id="mode-chat" class="active" type="button">💬 Chat & code</button>
+        <button id="mode-image" type="button">🎨 Make picture</button>
+      </div>
+
+      <div id="log" aria-live="polite"></div>
+
+      <div class="small-label" id="prompt-label">Ask Annie to help with code or ideas.</div>
+      <div class="input-row">
+        <textarea id="prompt" placeholder="Example: “Finish this function that loads my sprite sheet…”"></textarea>
+        <div class="input-actions">
+          <button id="clear-btn" class="secondary-btn" type="button">Clear</button>
+          <button id="send-btn" class="primary-btn" type="button">Ask Annie</button>
+        </div>
+      </div>
+      <div id="error" class="error-text" style="display:none;"></div>
+    </div>
+
+    <div class="pane">
+      <div class="right-pane-section">
+        <h2>What Annie can do</h2>
+        <p>
+          Annie is a focused agent built on ChatGPT5-style models. She can <strong>finish or refactor code files</strong> and
+          <strong>design images</strong> for your game or projects.
+        </p>
+        <div>
+          <span class="pill code"><span class="dot"></span> Code helper</span>
+          <span class="pill image"><span class="dot"></span> Image maker</span>
+        </div>
+      </div>
+
+      <div class="right-pane-section">
+        <h2>Quick prompts</h2>
+        <ul class="hints" id="hint-list">
+          <li data-mode="chat" data-text="Look at this JavaScript and help me finish the missing parts.\n\n```js\n// paste your code here\n```">
+            <span class="label">Finish code</span>
+            Paste a JS file and ask Annie to complete missing functions.
+          </li>
+          <li data-mode="chat" data-text="Review this code and suggest improvements for performance and clarity.\n\n```js\n// paste your code here\n```">
+            <span class="label">Refactor</span>
+            Improve readability and structure of an existing file.
+          </li>
+          <li data-mode="image" data-text="A retro pixel-art scene of Mario-style platforms floating in a purple sunset sky, with clouds and coins.">
+            <span class="label">Pixel art scene</span>
+            Generate a game background concept.
+          </li>
+          <li data-mode="image" data-text="A clean blue-and-white app icon with the letter A, minimal, modern, flat design, soft lighting.">
+            <span class="label">App icon</span>
+            Create a minimalist Annie icon.
+          </li>
+        </ul>
+      </div>
+
+      <div class="right-pane-section">
+        <h2>Images</h2>
+        <div id="image-grid" class="image-grid">
+          <div class="image-card">
+            <span class="badge">Tip</span>
+            Describe the mood, style, and details you want. Annie will turn it into an AI-generated image.
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;margin-top:4px;">
+        <div class="status-dot"></div>
+        <div class="status-text">
+          <strong>Annie</strong> is ready. Choose <em>Chat &amp; code</em> or <em>Make picture</em>, then send a prompt.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const apiKeyInput = document.getElementById('api-key');
+      const saveKeyBtn = document.getElementById('save-key-btn');
+      const modeChatBtn = document.getElementById('mode-chat');
+      const modeImageBtn = document.getElementById('mode-image');
+      const logEl = document.getElementById('log');
+      const promptEl = document.getElementById('prompt');
+      const promptLabel = document.getElementById('prompt-label');
+      const sendBtn = document.getElementById('send-btn');
+      const clearBtn = document.getElementById('clear-btn');
+      const hintList = document.getElementById('hint-list');
+      const imageGrid = document.getElementById('image-grid');
+      const errorEl = document.getElementById('error');
+
+      let mode = 'chat'; // 'chat' | 'image'
+      let isSending = false;
+
+      function getApiKey() {
+        const stored = localStorage.getItem('annie-openai-key');
+        return apiKeyInput.value.trim() || stored || '';
+      }
+
+      function setStatusSending(sending) {
+        isSending = sending;
+        sendBtn.disabled = sending;
+        clearBtn.disabled = sending;
+        saveKeyBtn.disabled = sending;
+        sendBtn.textContent = sending
+          ? (mode === 'chat' ? 'Thinking…' : 'Drawing…')
+          : (mode === 'chat' ? 'Ask Annie' : 'Make picture');
+      }
+
+      function appendMessage(role, text) {
+        const div = document.createElement('div');
+        div.className = 'msg ' + role;
+
+        const roleSpan = document.createElement('span');
+        roleSpan.className = 'role';
+        if (role === 'user') roleSpan.textContent = 'You';
+        else if (role === 'annie') roleSpan.textContent = 'Annie';
+        else roleSpan.textContent = 'System';
+
+        const bubble = document.createElement('div');
+        bubble.className = 'msg-bubble';
+        bubble.textContent = text;
+
+        div.appendChild(roleSpan);
+        div.appendChild(bubble);
+        logEl.appendChild(div);
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+
+      function showError(msg) {
+        errorEl.textContent = msg;
+        errorEl.style.display = msg ? 'block' : 'none';
+      }
+
+      function switchMode(newMode) {
+        mode = newMode;
+        if (newMode === 'chat') {
+          modeChatBtn.classList.add('active');
+          modeImageBtn.classList.remove('active');
+          promptLabel.textContent = 'Ask Annie to help with code or ideas.';
+          promptEl.placeholder = 'Example: “Finish this function that loads my sprite sheet…”';
+          sendBtn.textContent = 'Ask Annie';
+        } else {
+          modeImageBtn.classList.add('active');
+          modeChatBtn.classList.remove('active');
+          promptLabel.textContent = 'Describe the image you want Annie to create.';
+          promptEl.placeholder = 'Example: “A retro pixel-art background with floating platforms and clouds.”';
+          sendBtn.textContent = 'Make picture';
+        }
+        showError('');
+      }
+
+      async function callChatCompletion(prompt) {
+        const apiKey = getApiKey();
+        if (!apiKey) {
+          showError('Add your OpenAI API key first.');
+          return;
+        }
+
+        setStatusSending(true);
+        showError('');
+        appendMessage('user', prompt);
+
+        try {
+          const res = await fetch('https://api.openai.com/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + apiKey
+            },
+            body: JSON.stringify({
+              model: 'gpt-4.1-mini',
+              messages: [
+                {
+                  role: 'system',
+                  content: 'Your name is Annie. You are an AI agent running inside a small web IDE. Help the user finish or improve code files (JavaScript, HTML, CSS, etc.) and also help them brainstorm prompts for images if they ask. Be concise and practical. When they paste code, focus on what to change and why.'
+                },
+                { role: 'user', content: prompt }
+              ],
+              temperature: 0.3
+            })
+          });
+
+          if (!res.ok) {
+            const text = await res.text();
+            throw new Error('Request failed: ' + res.status + ' ' + text);
+          }
+
+          const data = await res.json();
+          const message = data.choices?.[0]?.message?.content || '(No response content)';
+          appendMessage('annie', message);
+        } catch (err) {
+          console.error(err);
+          showError('Annie had trouble talking to ChatGPT5. Check your API key and try again.');
+        } finally {
+          setStatusSending(false);
+        }
+      }
+
+      async function callImageGeneration(prompt) {
+        const apiKey = getApiKey();
+        if (!apiKey) {
+          showError('Add your OpenAI API key first.');
+          return;
+        }
+
+        setStatusSending(true);
+        showError('');
+        appendMessage('user', '[Image request] ' + prompt);
+
+        try {
+          const res = await fetch('https://api.openai.com/v1/images/generations', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + apiKey
+            },
+            body: JSON.stringify({
+              model: 'dall-e-3',
+              prompt: prompt,
+              n: 1,
+              size: '1024x1024'
+            })
+          });
+
+          if (!res.ok) {
+            const text = await res.text();
+            throw new Error('Request failed: ' + res.status + ' ' + text);
+          }
+
+          const data = await res.json();
+          const imageUrl = data.data?.[0]?.url;
+
+          if (!imageUrl) {
+            throw new Error('No image URL returned.');
+          }
+
+          appendMessage('annie', 'Here is your generated image.');
+
+          const card = document.createElement('div');
+          card.className = 'image-card';
+          const img = document.createElement('img');
+          img.src = imageUrl;
+          img.alt = prompt;
+
+          const badge = document.createElement('span');
+          badge.className = 'badge';
+          badge.textContent = 'New';
+
+          card.appendChild(img);
+          card.appendChild(badge);
+          imageGrid.insertBefore(card, imageGrid.firstChild);
+        } catch (err) {
+          console.error(err);
+          showError('Annie could not create the image. Check your API key and try again.');
+        } finally {
+          setStatusSending(false);
+        }
+      }
+
+      function handleSend() {
+        if (isSending) return;
+        const text = promptEl.value.trim();
+        if (!text) {
+          showError('Type something for Annie first.');
+          return;
+        }
+        if (mode === 'chat') {
+          callChatCompletion(text);
+        } else {
+          callImageGeneration(text);
+        }
+      }
+
+      // Event wiring
+      saveKeyBtn.addEventListener('click', function () {
+        const key = apiKeyInput.value.trim();
+        if (!key) {
+          showError('Paste a valid OpenAI API key before saving.');
+          return;
+        }
+        localStorage.setItem('annie-openai-key', key);
+        showError('API key saved in this browser.');
+      });
+
+      modeChatBtn.addEventListener('click', function () { switchMode('chat'); });
+      modeImageBtn.addEventListener('click', function () { switchMode('image'); });
+
+      sendBtn.addEventListener('click', handleSend);
+      clearBtn.addEventListener('click', function () {
+        logEl.innerHTML = '';
+        promptEl.value = '';
+        showError('');
+      });
+
+      promptEl.addEventListener('keydown', function (e) {
+        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+          e.preventDefault();
+          handleSend();
+        }
+      });
+
+      hintList.addEventListener('click', function (e) {
+        const li = e.target.closest('li[data-text]');
+        if (!li) return;
+        const hintText = li.getAttribute('data-text') || '';
+        const hintMode = li.getAttribute('data-mode') || 'chat';
+        switchMode(hintMode);
+        promptEl.value = hintText;
+        promptEl.focus();
+      });
+
+      // Restore stored key if any
+      const storedKey = localStorage.getItem('annie-openai-key');
+      if (storedKey) {
+        apiKeyInput.value = storedKey;
+      }
+
+      // Initial system note
+      appendMessage('system', 'You are chatting with Annie, an AI agent powered by ChatGPT5-style models. Use "Chat & code" to finish or improve code files, or "Make picture" to generate images from descriptions.');
+    })();
+  </script>
+</body>
+</html>
+
